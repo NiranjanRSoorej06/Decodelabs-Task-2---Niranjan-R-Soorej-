@@ -1,0 +1,9 @@
+{
+  "name": "task-2-backend-api",
+  "version": "1.0.0",
+  "description": "Simple backend API for Project 2 - Backend API Development",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  }
+}
