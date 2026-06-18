@@ -9,6 +9,9 @@ let nextId = 1;
 function sendJson(res, statusCode, payload) {
   res.writeHead(statusCode, {
     'Content-Type': 'application/json; charset=utf-8',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
   });
   res.end(JSON.stringify(payload));
 }
@@ -74,6 +77,12 @@ function buildApplicationResponse(application) {
 
 const server = http.createServer(async (req, res) => {
   const requestUrl = new URL(req.url, `http://${req.headers.host}`);
+
+  // Handle CORS preflight requests
+  if (req.method === 'OPTIONS') {
+    sendJson(res, 200, { success: true });
+    return;
+  }
 
   if (requestUrl.pathname === '/health' && req.method === 'GET') {
     sendJson(res, 200, {
@@ -147,6 +156,71 @@ const server = http.createServer(async (req, res) => {
         message: error.message,
       });
     }
+    return;
+  }
+
+  if (requestUrl.pathname.startsWith('/api/applications/') && req.method === 'PUT') {
+    try {
+      const id = Number(requestUrl.pathname.split('/').pop());
+      const application = applications.find((entry) => entry.id === id);
+
+      if (!Number.isInteger(id) || !application) {
+        sendJson(res, 404, {
+          success: false,
+          message: 'Application not found',
+        });
+        return;
+      }
+
+      const payload = await readRequestBody(req);
+      const validationErrors = validateApplicationPayload(payload);
+
+      if (validationErrors.length > 0) {
+        sendJson(res, 400, {
+          success: false,
+          message: 'Validation failed',
+          errors: validationErrors,
+        });
+        return;
+      }
+
+      application.name = payload.name.trim();
+      application.email = payload.email.trim().toLowerCase();
+      application.message = payload.message.trim();
+
+      sendJson(res, 200, {
+        success: true,
+        message: 'Application updated successfully',
+        data: buildApplicationResponse(application),
+      });
+    } catch (error) {
+      sendJson(res, 400, {
+        success: false,
+        message: error.message,
+      });
+    }
+    return;
+  }
+
+  if (requestUrl.pathname.startsWith('/api/applications/') && req.method === 'DELETE') {
+    const id = Number(requestUrl.pathname.split('/').pop());
+    const index = applications.findIndex((entry) => entry.id === id);
+
+    if (!Number.isInteger(id) || index === -1) {
+      sendJson(res, 404, {
+        success: false,
+        message: 'Application not found',
+      });
+      return;
+    }
+
+    const deletedApplication = applications.splice(index, 1)[0];
+
+    sendJson(res, 200, {
+      success: true,
+      message: 'Application deleted successfully',
+      data: buildApplicationResponse(deletedApplication),
+    });
     return;
   }
 
